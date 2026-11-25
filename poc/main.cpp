@@ -30,6 +30,7 @@ static double NowMs() {
 
 static HANDLE g_stop;
 static HANDLE g_restored;
+static HANDLE g_onSignal; // set while FreeSync reads back ON; vrrgame colours its bar from it
 static BOOL WINAPI OnCtrl(DWORD) {
     SetEvent(g_stop);
     WaitForSingleObject(g_restored, 4000); // keep a closing console alive until restored
@@ -112,7 +113,7 @@ static bool Set(Display& d, bool on) {
     adlx_bool now = !on;
     ADLX_RESULT r2 = d.fs->IsEnabled(&now);
     bool ok = ADLX_SUCCEEDED(r) && ADLX_SUCCEEDED(r2) && (now != 0) == on;
-    if (ADLX_SUCCEEDED(r2)) d.current = now != 0;
+    if (ADLX_SUCCEEDED(r2)) { d.current = now != 0; d.current ? SetEvent(g_onSignal) : ResetEvent(g_onSignal); }
     printf("  %s -> %s: %s set=%d (%.2fms) readback=%d/%d (%.2fms)\n", d.name.c_str(), on ? "ON" : "OFF",
            ok ? "OK" : "FAILED", (int)r, t1 - t, (int)r2, (int)now, NowMs() - t1);
     return ok;
@@ -177,6 +178,7 @@ static int Run(int argc, wchar_t** argv, ADLXHelper& adlx) {
         if (ADLX_SUCCEEDED(b) && sup) c = d.fs->IsEnabled(&en);
         d.supported = ADLX_SUCCEEDED(c);
         d.original = d.current = en != 0;
+        if (d.supported && en) SetEvent(g_onSignal);
         printf("[%u] %s id=%zu %.2fHz get=%d supported=%d/%d enabled=%d/%d\n", i, d.name.c_str(), (size_t)d.id, hz,
                (int)a, (int)b, (int)sup, (int)c, (int)en);
         ds.push_back(d);
@@ -253,6 +255,7 @@ static int Run(int argc, wchar_t** argv, ADLXHelper& adlx) {
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_onSignal = CreateEventW(nullptr, TRUE, FALSE, L"Local\\fspoc_on");
     g_restored = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     SetConsoleCtrlHandler(OnCtrl, TRUE);
     ADLXHelper adlx;

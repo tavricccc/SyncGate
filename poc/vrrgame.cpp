@@ -57,6 +57,7 @@ int wmain(int argc, wchar_t** argv) {
         Check(sc->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, sd.Flags), "ResizeBuffers");
     }
     printf("[game] %ux%u fps=%.0f tearing=%d exclusive=%d\n", w, h, fps, tearing, excl);
+    HANDLE onSignal = CreateEventW(nullptr, TRUE, FALSE, L"Local\\fspoc_on");
     std::mutex m; std::vector<double> gaps; std::atomic<bool> run{true};
     std::thread vb([&] { double last = 0; while (run) { if (FAILED(out->WaitForVBlank())) { Sleep(5); continue; }
         double t = NowMs(); std::lock_guard l(m); if (last) gaps.push_back(t - last); last = t; } });
@@ -67,7 +68,8 @@ int wmain(int argc, wchar_t** argv) {
         next += 1000 / fps;
         ComPtr<ID3D11Texture2D> tex; Check(sc->GetBuffer(0, IID_PPV_ARGS(&tex)), "buffer");
         ComPtr<ID3D11RenderTargetView> rtv; Check(dev->CreateRenderTargetView(tex.Get(), nullptr, &rtv), "rtv");
-        float bg[4]{.15f, .15f, .15f, 1}, fg[4]{.5f, .5f, .5f, 1};
+        float bg[4]{.15f, .15f, .15f, 1}, fg[4]{.7f, .15f, .15f, 1};
+        if (WaitForSingleObject(onSignal, 0) == WAIT_OBJECT_0) { fg[0] = .15f; fg[1] = .7f; }
         ctx->ClearRenderTargetView(rtv.Get(), bg);
         x = (x + 12) % (w - 60); D3D11_RECT bar{(LONG)x, 0, (LONG)x + 60, (LONG)h};
         ctx1->ClearView(rtv.Get(), fg, &bar, 1);
