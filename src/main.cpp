@@ -36,6 +36,7 @@ public:
     void Evaluate(bool allowOff);
     void FollowMoves(HWND);
     void Shutdown();
+    bool RestoreOnly(const std::wstring& file);
     HWND wnd = nullptr;
     HWINEVENTHOOK move = nullptr; DWORD movePid = 0; HMONITOR lastMon = nullptr;
 private:
@@ -159,6 +160,20 @@ void App::RestoreAll() {
     Store();
 }
 
+// Used by the uninstaller: undo whatever a killed instance left behind.
+bool App::RestoreOnly(const std::wstring& file) {
+    file_ = file; closed_ = true;
+    if (!Load(file_, cfg_)) return false;
+    if (cfg_.restore.empty()) return true;
+    if (!fs_.Open(nullptr, WM_NULL)) return false;
+    bool ok = true;
+    for (auto& d : fs_.displays)
+        if (auto it = cfg_.restore.find(d.id); it != cfg_.restore.end()) ok &= fs_.Set(d, it->second);
+    if (ok) RestoreAll(); // already in place, so this only clears the entries
+    fs_.Close();
+    return ok;
+}
+
 void App::Shutdown() {
     if (closed_) return;
     closed_ = true;
@@ -257,10 +272,10 @@ LRESULT App::Handle(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     int n = 0; auto** a = CommandLineToArgvW(GetCommandLineW(), &n);
-    std::wstring dir; bool tray = false, log = false;
+    std::wstring dir; bool tray = false, log = false, restore = false;
     for (int i = 1; i < n; ++i) {
         std::wstring s = a[i];
-        if (s == L"--tray") tray = true; else if (s == L"--log") log = true; else if (s == L"--data" && i + 1 < n) dir = a[++i];
+        if (s == L"--tray") tray = true; else if (s == L"--restore") restore = true; else if (s == L"--log") log = true; else if (s == L"--data" && i + 1 < n) dir = a[++i];
     }
     LocalFree(a);
     CreateMutexW(nullptr, FALSE, L"Local\\FreeSyncWhitelist");
@@ -279,7 +294,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (log) _wfopen_s(&g_log, (dir + L"\\log.txt").c_str(), L"w, ccs=UTF-8");
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     int rc = 1;
-    if (g_app.Init(inst, dir + L"\\config.ini")) {
+    if (restore) rc = g_app.RestoreOnly(dir + L"\\config.ini") ? 0 : 1;
+    else if (g_app.Init(inst, dir + L"\\config.ini")) {
         if (AutostartOn()) g_app.SetAutostart(true); // keep the path right if the program was moved
         if (!tray) UiShow(&g_app);
         MSG m;
