@@ -1,7 +1,9 @@
 // FreeSync whitelist PoC.
 //   fspoc status                  read-only
 //   fspoc toggle [cycles] [ms]    toggle every supported display, measure, restore
+//   fspoc set on|off              set every supported display and leave it (recovery)
 //   fspoc watch a.exe [b.exe...]  FreeSync on only while a listed exe is foreground
+//                                 (/t:N stops after N seconds)
 // The original state is restored on normal exit, Ctrl+C and console close
 // (not when the process is killed).
 #include "SDK/ADLXHelper/Windows/Cpp/ADLXHelper.h"
@@ -182,6 +184,14 @@ static int Run(int argc, wchar_t** argv, ADLXHelper& adlx) {
     if (mode == L"status") return 0;
     if (std::none_of(ds.begin(), ds.end(), [](auto& d) { return d.supported; })) { printf("no supported display\n"); return 1; }
 
+    if (mode == L"set" && argc == 3) {
+        std::wstring v = argv[2];
+        if (v != L"on" && v != L"off") { printf("usage: set on|off\n"); return 1; }
+        bool done = true;
+        for (auto& d : ds) if (d.supported) done &= Set(d, v == L"on");
+        return done ? 0 : 2;
+    }
+
     IADLXDisplayChangedHandlingPtr handling;
     Listener listener;
     bool listening = ADLX_SUCCEEDED(svc->GetDisplayChangedHandling(&handling)) &&
@@ -209,14 +219,26 @@ static int Run(int argc, wchar_t** argv, ADLXHelper& adlx) {
         }
     } else if (mode == L"watch" && argc > 2) {
         g_ds = &ds;
-        for (int i = 2; i < argc; ++i) g_list.insert(Lower(argv[i]));
+        double limit = 0;
+        for (int i = 2; i < argc; ++i) {
+            if (!wcsncmp(argv[i], L"/t:", 3)) limit = _wtof(argv[i] + 3) * 1000;
+            else g_list.insert(Lower(argv[i]));
+        }
+        const double begin = NowMs();
         HWINEVENTHOOK hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEvent, 0, 0,
                                              WINEVENT_OUTOFCONTEXT);
         if (!hook) { printf("SetWinEventHook failed\n"); ok = false; }
         else {
             OnForeground(GetForegroundWindow());
             printf("watching, Ctrl+C to stop\n");
-            while (MsgWaitForMultipleObjects(1, &g_stop, FALSE, INFINITE, QS_ALLINPUT) != WAIT_OBJECT_0) {
+            for (;;) {
+                DWORD wait = INFINITE;
+                if (limit > 0) {
+                    double left = limit - (NowMs() - begin);
+                    if (left <= 0) break;
+                    wait = (DWORD)left + 1;
+                }
+                if (MsgWaitForMultipleObjects(1, &g_stop, FALSE, wait, QS_ALLINPUT) == WAIT_OBJECT_0) break;
                 MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
             }
             UnhookWinEvent(hook);
