@@ -14,7 +14,7 @@ constexpr UINT_PTR TIMER_OFF = 1, TIMER_REOPEN = 2;
 constexpr UINT OFF_DELAY = 500; // absorbs Alt-Tab and notification flicker
 constexpr wchar_t RunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t ApprovedKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
-constexpr wchar_t RunName[] = L"FreeSyncWhitelist";
+constexpr wchar_t RunName[] = L"SyncGate";
 enum { CMD_OPEN = 1, CMD_ADD, CMD_AUTO, CMD_EXIT };
 
 static FILE* g_log; // only with --log
@@ -75,11 +75,11 @@ bool App::Store() {
 
 bool App::Init(HINSTANCE inst, const std::wstring& file) {
     file_ = file;
-    if (!Load(file_, cfg_)) { MessageBoxW(nullptr, L"無法讀取設定檔，為避免覆蓋內容，程式不會啟動。", L"FreeSync 白名單", MB_ICONERROR); return false; }
-    WNDCLASSW wc{}; wc.hInstance = inst; wc.lpszClassName = L"FreeSyncWhitelistHost";
+    if (!Load(file_, cfg_)) { MessageBoxW(nullptr, L"無法讀取設定檔，為避免覆蓋內容，程式不會啟動。", L"SyncGate", MB_ICONERROR); return false; }
+    WNDCLASSW wc{}; wc.hInstance = inst; wc.lpszClassName = L"SyncGateHost";
     wc.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) { return g_app.Handle(h, m, w, l); };
     RegisterClassW(&wc);
-    taskbarMsg_ = RegisterWindowMessageW(L"TaskbarCreated"); showMsg_ = RegisterWindowMessageW(L"FreeSyncWhitelistShow");
+    taskbarMsg_ = RegisterWindowMessageW(L"TaskbarCreated"); showMsg_ = RegisterWindowMessageW(L"SyncGateShow");
     // Hidden top-level, not message-only: broadcasts are required.
     wnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     if (!wnd) return false;
@@ -88,7 +88,7 @@ bool App::Init(HINSTANCE inst, const std::wstring& file) {
     auto flags = WINEVENT_OUTOFCONTEXT;
     fg_ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, OnEvent, 0, 0, flags);
     restore_ = SetWinEventHook(EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZEEND, nullptr, OnEvent, 0, 0, flags);
-    if (!fg_) { MessageBoxW(nullptr, L"無法監聽視窗切換。", L"FreeSync 白名單", MB_ICONERROR); Tray(NIM_DELETE); return false; }
+    if (!fg_) { MessageBoxW(nullptr, L"無法監聽視窗切換。", L"SyncGate", MB_ICONERROR); Tray(NIM_DELETE); return false; }
     Reopen();
     return true;
 }
@@ -278,17 +278,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (s == L"--tray") tray = true; else if (s == L"--restore") restore = true; else if (s == L"--log") log = true; else if (s == L"--data" && i + 1 < n) dir = a[++i];
     }
     LocalFree(a);
-    CreateMutexW(nullptr, FALSE, L"Local\\FreeSyncWhitelist");
+    CreateMutexW(nullptr, FALSE, L"Local\\SyncGate");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (HWND o = FindWindowW(L"FreeSyncWhitelistHost", nullptr)) {
-            AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, RegisterWindowMessageW(L"FreeSyncWhitelistShow"), 0, 0);
+        if (HWND o = FindWindowW(L"SyncGateHost", nullptr)) {
+            AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, RegisterWindowMessageW(L"SyncGateShow"), 0, 0);
         }
         return 0;
     }
     if (dir.empty()) {
         PWSTR p = nullptr;
         if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &p))) return 1;
-        dir = std::wstring(p) + L"\\FreeSyncWhitelist"; CoTaskMemFree(p);
+        dir = std::wstring(p) + L"\\SyncGate"; CoTaskMemFree(p);
     }
     CreateDirectoryW(dir.c_str(), nullptr);
     if (log) _wfopen_s(&g_log, (dir + L"\\log.txt").c_str(), L"w, ccs=UTF-8");

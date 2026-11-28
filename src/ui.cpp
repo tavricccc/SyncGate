@@ -138,12 +138,12 @@ bool Window::Create() {
         !fmt(L"Segoe MDL2 Assets", DWRITE_FONT_WEIGHT_NORMAL, 13, glyph_)) return false;
     state_ = host_->State();
     HINSTANCE inst = GetModuleHandleW(nullptr);
-    WNDCLASSW wc{}; wc.lpfnWndProc = Proc; wc.hInstance = inst; wc.lpszClassName = L"FreeSyncWhitelistUi";
+    WNDCLASSW wc{}; wc.lpfnWndProc = Proc; wc.hInstance = inst; wc.lpszClassName = L"SyncGateUi";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(IDI_ON));
     RegisterClassW(&wc);
     POINT c; GetCursorPos(&c);
     MONITORINFO mi{sizeof mi}; GetMonitorInfoW(MonitorFromPoint(c, MONITOR_DEFAULTTONEAREST), &mi);
-    wnd = CreateWindowExW(0, wc.lpszClassName, L"FreeSync 白名單", WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX, mi.rcWork.left, mi.rcWork.top, 100, 100, nullptr, nullptr, inst, nullptr);
+    wnd = CreateWindowExW(0, wc.lpszClassName, L"SyncGate", WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX, mi.rcWork.left, mi.rcWork.top, 100, 100, nullptr, nullptr, inst, nullptr);
     if (!wnd) return false;
     dpi_ = (float)GetDpiForWindow(wnd);
     int w = (int)(420 * dpi_ / 96), h = (int)(600 * dpi_ / 96);
@@ -373,7 +373,7 @@ LRESULT Window::Handle(UINT m, WPARAM w, LPARAM l) {
 void UiShow(UiHost* host) {
     if (g_win && g_win->wnd) { ShowWindow(g_win->wnd, SW_RESTORE); SetForegroundWindow(g_win->wnd); return; }
     g_win = std::make_unique<Window>(host);
-    if (!g_win->Create()) { if (g_win && g_win->wnd) DestroyWindow(g_win->wnd); g_win.reset(); MessageBoxW(nullptr, L"無法建立視窗。", L"FreeSync 白名單", MB_ICONERROR); }
+    if (!g_win->Create()) { if (g_win && g_win->wnd) DestroyWindow(g_win->wnd); g_win.reset(); MessageBoxW(nullptr, L"無法建立視窗。", L"SyncGate", MB_ICONERROR); }
 }
 void UiRefresh() { if (g_win && g_win->wnd) g_win->Refresh(); }
 void UiClose() { if (g_win && g_win->wnd) DestroyWindow(g_win->wnd); }

@@ -11,7 +11,7 @@ int wmain() {
     CHECK(e.automatic && e.apps.size() == 1 && e.restore.empty());
     CHECK(!WantOn(false, false, true) && !WantOn(false, true, true) && WantOn(true, true, true) && !WantOn(true, true, false) && WantOn(true, false, false));
     wchar_t t[MAX_PATH]; GetTempPathW(MAX_PATH, t);
-    std::wstring f = std::wstring(t) + L"fswl_test.ini"; Config g;
+    std::wstring f = std::wstring(t) + L"syncgate_test.ini"; Config g;
     DeleteFileW(f.c_str());
     CHECK(Load(f, g) && g.automatic && g.apps.empty());
     CHECK(Save(f, c) && Save(f, c) && Load(f, g) && g.apps == c.apps);

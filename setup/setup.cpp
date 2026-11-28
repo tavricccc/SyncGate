@@ -1,5 +1,5 @@
 // Per-user installer and uninstaller in one file (the app is embedded as a resource).
-//   FreeSyncWhitelistSetup.exe [/S] [/autostart]
+//   SyncGateSetup.exe [/S] [/autostart]
 //   Uninstall.exe --uninstall [/S] [/purge]
 #include <windows.h>
 #include <commctrl.h>
@@ -10,11 +10,11 @@
 #include "../res/resource.h"
 using Microsoft::WRL::ComPtr;
 
-constexpr wchar_t Title[] = L"FreeSync 白名單";
-constexpr wchar_t Arp[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FreeSyncWhitelist";
+constexpr wchar_t Title[] = L"SyncGate";
+constexpr wchar_t Arp[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SyncGate";
 constexpr wchar_t RunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t ApprovedKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
-constexpr wchar_t RunName[] = L"FreeSyncWhitelist";
+constexpr wchar_t RunName[] = L"SyncGate";
 static bool g_silent;
 
 static std::wstring Folder(REFKNOWNFOLDERID id) {
@@ -27,8 +27,8 @@ static std::wstring g_dir, g_app, g_un, g_link, g_data;
 static bool InitPaths() {
     auto local = Folder(FOLDERID_LocalAppData), menu = Folder(FOLDERID_Programs);
     if (local.empty() || menu.empty()) return false;
-    g_dir = local + L"\\Programs\\FreeSyncWhitelist"; g_app = g_dir + L"\\FreeSyncWhitelist.exe"; g_un = g_dir + L"\\Uninstall.exe";
-    g_link = menu + L"\\FreeSync 白名單.lnk"; g_data = local + L"\\FreeSyncWhitelist";
+    g_dir = local + L"\\Programs\\SyncGate"; g_app = g_dir + L"\\SyncGate.exe"; g_un = g_dir + L"\\Uninstall.exe";
+    g_link = menu + L"\\SyncGate.lnk"; g_data = local + L"\\SyncGate";
     return true;
 }
 static int Fail(const wchar_t* what, DWORD err) {
@@ -52,7 +52,7 @@ static bool Ask(const wchar_t* heading, const wchar_t* action, const wchar_t* ch
 }
 // Asks a running copy to exit so it restores FreeSync itself; never kills it.
 static bool CloseRunning() {
-    HWND h = FindWindowW(L"FreeSyncWhitelistHost", nullptr);
+    HWND h = FindWindowW(L"SyncGateHost", nullptr);
     if (!h) return true;
     DWORD pid = 0; GetWindowThreadProcessId(h, &pid);
     HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, pid);
@@ -81,7 +81,7 @@ static int Install(bool autostart) {
     if (!g_silent) {
         if (upgrade) autostart = !RegGetValueW(HKEY_CURRENT_USER, RunKey, RunName, RRF_RT_REG_SZ, nullptr, nullptr, nullptr);
         else autostart = true;
-        if (!Ask(upgrade ? L"更新 FreeSync 白名單" : L"安裝 FreeSync 白名單", upgrade ? L"更新" : L"安裝", L"開機時啟動", autostart)) return 2;
+        if (!Ask(upgrade ? L"更新 SyncGate" : L"安裝 SyncGate", upgrade ? L"更新" : L"安裝", L"開機時啟動", autostart)) return 2;
     }
     if (!CloseRunning()) return Fail(L"無法關閉執行中的程式", ERROR_BUSY);
     int e = SHCreateDirectoryExW(nullptr, g_dir.c_str(), nullptr);
@@ -126,7 +126,7 @@ static int Install(bool autostart) {
 }
 
 static int Uninstall(bool purge) {
-    if (!g_silent && !Ask(L"解除安裝 FreeSync 白名單", L"解除安裝", L"同時刪除白名單設定", purge)) return 2;
+    if (!g_silent && !Ask(L"解除安裝 SyncGate", L"解除安裝", L"同時刪除白名單設定", purge)) return 2;
     if (!CloseRunning()) return Fail(L"無法關閉執行中的程式", ERROR_BUSY);
     // Covers an earlier forced kill that left FreeSync changed.
     if (GetFileAttributesW(g_app.c_str()) != INVALID_FILE_ATTRIBUTES)
