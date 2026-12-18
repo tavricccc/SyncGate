@@ -23,13 +23,14 @@ class FreeSync {
 public:
     FreeSync();
     ~FreeSync();
-    bool Open(HWND notify, UINT msg);
-    void Close();
+    bool Open(HWND notify, UINT msg); // connects once, then re-reads the display list on every call
+    void Close();                 // final: call at exit only, the driver cannot be reopened in this process
     void Refresh();               // re-read state from the driver
     bool Set(Display& d, bool on); // no call when already there; verified by read-back
     std::vector<Display> displays; // supported displays only
 private:
     struct Listener;
+    bool Connect(HWND notify, UINT msg);
     ADLXHelper adlx_;
     adlx::IADLXDisplayChangedHandlingPtr handling_;
     std::unique_ptr<Listener> listener_;
